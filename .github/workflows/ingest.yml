@@ -1,0 +1,40 @@
+name: Church Trends Ingestion
+
+on:
+  schedule:
+    - cron: "0 13 * * 1"   # weekly, Monday 13:00 UTC
+  workflow_dispatch: {}     # lets us trigger it manually / for backfill
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r pipeline/requirements.txt
+
+      - name: Resolve any missing channel IDs
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python pipeline/resolve_channels.py
+
+      - name: Run ingestion
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          LOOKBACK_DAYS: "28"
+        run: python pipeline/ingest.py
+
+      - name: Commit raw data + updated channel map
+        run: |
+          git config user.name "church-trends-bot"
+          git config user.email "actions@github.com"
+          git add data/raw pipeline/churches.json
+          git diff --cached --quiet || git commit -m "Weekly ingestion $(date -u +%Y-%m-%d)"
+          git push
