@@ -31,10 +31,16 @@ jobs:
           LOOKBACK_DAYS: "28"
         run: python pipeline/ingest.py
 
-      - name: Commit raw data + updated channel map
+      - name: Extract topics
+        run: python pipeline/topic_extract.py
+
+      - name: Build dashboard
+        run: python pipeline/build_dashboard.py
+
+      - name: Commit raw data, processed topics, dashboard, and channel map
         run: |
           git config user.name "church-trends-bot"
           git config user.email "actions@github.com"
-          git add data/raw pipeline/churches.json
-          git diff --cached --quiet || git commit -m "Weekly ingestion $(date -u +%Y-%m-%d)"
+          git add data/raw data/processed pipeline/churches.json dashboard/index.html
+          git diff --cached --quiet || git commit -m "Weekly ingestion + dashboard rebuild $(date -u +%Y-%m-%d)"
           git push
